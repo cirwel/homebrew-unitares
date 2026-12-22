@@ -236,7 +236,7 @@ schema migration. Later upgrades use the coordinated path above. Reinstalling
 an older keg does not reverse a database migration. Retain the old kegs and
 verified backup until the new installation has passed its checks.
 
-See the upstream [backup, migration and rollback procedure](https://github.com/cirwel/unitares/blob/master/docs/manual/02-install.md#updating-a-bare-metal-or-launchagent-install).
+See the upstream [backup, migration and rollback procedure](https://github.com/cirwel/unitares/blob/master/docs/manual/06-operating.md#updating-a-bare-metal-or-launchagent-install).
 Use scripts from `$(brew --prefix unitares)/libexec/app` and its sibling
 `venv/bin/python`; do not run source-checkout Git or pip update commands in a
 Homebrew keg. Reinstalling an older keg does not reverse a database migration.
