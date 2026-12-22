@@ -1,8 +1,8 @@
 class UnitaresLeasePlane < Formula
   desc "Coordination lease service for UNITARES"
   homepage "https://github.com/cirwel/unitares"
-  url "https://github.com/cirwel/unitares/releases/download/v4.1.0/unitares-4.1.0.tar.gz"
-  sha256 "edb09516f286fc0bd26c4f5a73e4ad2536c8b76b181fad853d6616178d76b071"
+  url "https://github.com/cirwel/unitares/releases/download/v5.1.1/unitares-5.1.1.tar.gz"
+  sha256 "657f512310bf2dead2a928cef7a98ae88fb99046d1672207f9abebf48a710f3c"
   license "Apache-2.0"
   depends_on "elixir" => :build
   depends_on "erlang" => :build
