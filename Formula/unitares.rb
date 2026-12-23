@@ -1,8 +1,8 @@
 class Unitares < Formula
   desc "Single-operator federation kernel for long-running agents"
   homepage "https://github.com/cirwel/unitares"
-  url "https://github.com/cirwel/unitares/releases/download/v5.1.1/unitares-5.1.1.tar.gz"
-  sha256 "657f512310bf2dead2a928cef7a98ae88fb99046d1672207f9abebf48a710f3c"
+  url "https://github.com/cirwel/unitares/releases/download/v5.2.0/unitares-5.2.0.tar.gz"
+  sha256 "509a36b6f947a1bea92d6cec3e53956048972d1d25250cb9c119239ffadd817d"
   license "Apache-2.0"
 
   depends_on arch: :arm64

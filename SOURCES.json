@@ -1,66 +1,66 @@
 {
-  "package": "5.1.1",
-  "release": "v5.1.1",
+  "package": "5.2.0",
+  "release": "v5.2.0",
   "release_floor_pr": 3086,
   "files": {
     ".env.example": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "74ed481e832ad3a99f0768e635cde60e334262d4d642eb78c081a5085979e2ed"
     },
     "docs/INTERFACE_CONTRACT.md": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "dcb752070fcfdae498b58cbb84f0dc35b6f6ee1a27d2c2c8042d02e89b4f487a"
     },
     "docs/install/CHOOSING_INSTALLATION.md": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "76bc9a905d1e3e52d7648d4faf1acf844f0be5cdbb8b50f5880a95e534ad6b75"
     },
     "docs/install/HOMEBREW_SETUP.md": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "db3d74c892ddb8e2008a36de74198c98ec82ffef828ce3aa9c07764d07495add"
     },
     "docs/interface-contract.v1.json": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "22ee6e9542595b587dc2a8cfa34f3242cc338d952c721034759b1789174d8af3"
     },
     "docs/manual/02-install.md": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
-      "sha256": "6911ad09977ba5f1aff79eb1624a730612f81fb1adeaf87ea75946f7a3e8a38b"
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
+      "sha256": "a0cdbda76b9bb9035bdbe9d39d465f4aef52f94f93e2bb0bec7d96c7ffb3d50b"
     },
     "scripts/install/homebrew_services.py": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "67aa4d57b1f07bbc6b0aa69bc3edb3acfdd17aaaf401957d06161b0dbfe64372"
     },
     "scripts/install/homebrew_update.py": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "62ed01304478735e3018f9e1546b8832acea947e554402800106be8b2a379f3f"
     },
     "scripts/install/launch.sh": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "fe07491c2bd4665bb5c958f07f626ec5abfb3b6f271e7b8c670eb5cfb3920eea"
     },
     "scripts/install/setup.py": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "bcb414e3f4f435f2a1881cbe127731eeab90e7de531ebeee552954ed2fe6ece1"
     },
     "scripts/unitares": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "ed53dea825acb8dc6c157eeb6a3b288d82d9f9fe241dc7841cd23c4d8f03daca"
     },
     "src/interface_contract.py": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "51b8b40ce0b8ce5377baf61d052ba0853b1baa5a1990241409ea9b22652b929f"
     },
     "src/local_inference_env.py": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "05bad1aea88272da822b2ad253002d6f84b396c036d457b25eefb9b10767e16c"
     },
     "src/mcp_handlers/schemas/core.py": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "547456930f0731597aaa5e845c096abec0f1fdc9521931868085218e5a5ccd88"
     },
     "src/mcp_handlers/support/inference_registry.py": {
-      "source": "b23d2e3a8178bea674502fbe8a69cde3692fd6e3",
+      "source": "5f2b1947cf097114373a2d4a915ee6ecd5e59a1c",
       "sha256": "5afbf7b182af9ce9fe0e2cb1034ffbc4f6212f650bd2d1c9434fc60f43bf7e3a"
     }
   }
