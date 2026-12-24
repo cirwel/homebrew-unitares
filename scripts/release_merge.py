@@ -17,6 +17,7 @@ import subprocess
 import tomllib
 
 from pip._vendor.packaging.requirements import Requirement
+from pip._vendor.packaging.specifiers import SpecifierSet
 from pip._vendor.packaging.utils import canonicalize_name
 
 import release_sync
@@ -64,6 +65,10 @@ def lock_gaps(formula: str, source_root: Path) -> list[str]:
     gaps = []
     for relative in ("pyproject.toml", "agents/sdk/pyproject.toml"):
         project = tomllib.loads((source_root / relative).read_text())["project"]
+        python = project.get("requires-python", "")
+        # Both ends of 3.14, because Homebrew picks the patch release.
+        if not all(SpecifierSet(python).contains(v) for v in ("3.14.0", "3.14.999")):
+            gaps.append(f"{relative} needs Python {python}, but the formula uses 3.14")
         dependencies = project.get("dependencies")
         if not dependencies:
             raise ValueError(f"{relative} declares no dependencies; cannot check the lock")

@@ -162,6 +162,13 @@ class ReleaseMergeTest(unittest.TestCase):
                 self.assertEqual(len(gaps), 1)
                 self.assertIn("cannot be checked", gaps[0])
 
+    def test_python_the_formula_does_not_provide_is_refused(self) -> None:
+        for python, count in ((">=3.12", 0), (">=3.15", 1), (">=3.14.2", 1), ("<3.14", 1)):
+            with self.subTest(python):
+                path = self.source / "agents/sdk/pyproject.toml"
+                write(path, f'[project]\nrequires-python = "{python}"\ndependencies = ["httpx"]\n')
+                self.assertEqual(len(release_merge.lock_gaps(formula(LOCK), self.source)), count)
+
     def test_missing_lock_or_dependencies_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "lock was not recognized"):
             release_merge.lock_gaps(formula(), self.source)

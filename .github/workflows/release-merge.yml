@@ -97,7 +97,8 @@ jobs:
           policy=""
           for _ in $(seq 40); do
             policy="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/provenance-tests.yml/runs?head_sha=$head&event=pull_request" \
-              --jq '.workflow_runs[0].conclusion // empty')"
+              --jq "[.workflow_runs[] | select(.head_branch == \"$BRANCH\" and
+                .head_repository.full_name == \"$GITHUB_REPOSITORY\")][0].conclusion // empty")"
             [ -z "$policy" ] || break
             sleep 15
           done
