@@ -260,9 +260,20 @@ tap's offline renderer, and opens or updates `auto/homebrew-release-sync` as a
 draft PR. The renderer advances both `unitares` and its release-coupled
 lease-plane formula. It refuses mutable GitHub source archives, downgrades,
 missing tracked sources, or removal of an embedded `DATA` backport before the
-release commit contains the manifest's reviewed backport floor. It never marks
-the PR ready or merges it. This repository's
-manual [draft release sync](.github/workflows/release-sync.yml) is a protected
+release commit contains the manifest's reviewed backport floor.
+
+That PR merges itself. When installed acceptance passes on it,
+[release-merge.yml](.github/workflows/release-merge.yml) re-verifies the signed
+archive, rebuilds the change with `main`'s renderer, and requires the PR to be
+identical, one commit on top of `main`. It also requires the formula's Python
+lock to meet the release's declared requirements. It then moves `main` to that
+exact tested commit. If anything differs it comments on the PR, which then needs
+an ordinary fix and review. An acceptance run cancelled for want of a macOS
+runner is retried up to three times; after that, rerun it, or dispatch the merge
+workflow with the passing run's ID. To switch this off, disable that workflow.
+No other PR is merged automatically.
+
+This repository's manual [draft release sync](.github/workflows/release-sync.yml) is a protected
 recovery path using the same renderer and evidence contract.
 
 Apple Silicon bottles are a secondary optimization, not the primary install
