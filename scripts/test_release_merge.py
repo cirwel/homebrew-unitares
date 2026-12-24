@@ -150,6 +150,18 @@ class ReleaseMergeTest(unittest.TestCase):
         self.require('"PyJWT>=2"', "\"pywin32>=1; sys_platform == 'win32'\"")
         self.assertEqual(release_merge.lock_gaps(formula(LOCK), self.source), [])
 
+    def test_requirements_the_lock_cannot_answer_are_refused(self) -> None:
+        for dependency in (
+            '"httpx[socks]>=0.28"',
+            '"httpx @ https://example.invalid/httpx.whl"',
+            "\"new>=1; python_full_version >= '3.14.1'\"",
+        ):
+            with self.subTest(dependency):
+                self.require(dependency)
+                gaps = release_merge.lock_gaps(formula(LOCK), self.source)
+                self.assertEqual(len(gaps), 1)
+                self.assertIn("cannot be checked", gaps[0])
+
     def test_missing_lock_or_dependencies_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "lock was not recognized"):
             release_merge.lock_gaps(formula(), self.source)

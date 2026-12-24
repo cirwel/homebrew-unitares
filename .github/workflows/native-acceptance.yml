@@ -19,9 +19,12 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 120
     steps:
+      # release-merge.yml lands a release PR's exact commit, so test that commit
+      # and not GitHub's merge of it with the PR's base.
       - name: Check out the candidate tap
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.head_ref == 'auto/homebrew-release-sync' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       # Keep the separately reviewed harness pinned; it operates on the

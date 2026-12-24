@@ -32,7 +32,6 @@ NOT_LOCKED = {
 # The formula installs into python@3.14 on Apple Silicon only.
 TARGET = {
     "python_version": "3.14",
-    "python_full_version": "3.14.0",
     "sys_platform": "darwin",
     "platform_system": "Darwin",
     "platform_machine": "arm64",
@@ -41,6 +40,10 @@ TARGET = {
     "platform_python_implementation": "CPython",
     "extra": "",
 }
+
+
+# Not knowable here: Homebrew picks the patch release and the Mac its version.
+UNKNOWN = ("python_full_version", "implementation_version", "platform_release", "platform_version")
 
 
 def locked_versions(formula: str) -> dict[str, str]:
@@ -67,6 +70,11 @@ def lock_gaps(formula: str, source_root: Path) -> list[str]:
         for text in dependencies:
             requirement = Requirement(text)
             name = canonicalize_name(requirement.name)
+            marker = str(requirement.marker or "")
+            # The lock records neither extras nor URLs, so a person must look.
+            if requirement.extras or requirement.url or any(key in marker for key in UNKNOWN):
+                gaps.append(f"{relative} needs {text}, which cannot be checked against the lock")
+                continue
             if requirement.marker and not requirement.marker.evaluate(TARGET):
                 continue
             version = locked.get(name)

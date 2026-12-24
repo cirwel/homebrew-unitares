@@ -18,10 +18,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: release-merge
-  cancel-in-progress: false
-
 env:
   RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
   BRANCH: auto/homebrew-release-sync
@@ -72,7 +68,7 @@ jobs:
       contents: read
       pull-requests: read
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     outputs:
       head: ${{ steps.pr.outputs.head }}
       number: ${{ steps.pr.outputs.number }}
@@ -97,8 +93,14 @@ jobs:
           [[ "$number" =~ ^[0-9]+$ ]] || { echo "no open release PR is at $head" >&2; exit 1; }
           echo "number=$number" >> "$GITHUB_OUTPUT"
           echo "head=$head" >> "$GITHUB_OUTPUT"
-          policy="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/provenance-tests.yml/runs?head_sha=$head&event=pull_request" \
-            --jq '.workflow_runs[0].conclusion // empty')"
+          # Nothing wakes this workflow when the policy tests finish, so wait.
+          policy=""
+          for _ in $(seq 40); do
+            policy="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/provenance-tests.yml/runs?head_sha=$head&event=pull_request" \
+              --jq '.workflow_runs[0].conclusion // empty')"
+            [ -z "$policy" ] || break
+            sleep 15
+          done
           test "$policy" = success || { echo "the policy tests have not passed on $head" >&2; exit 1; }
 
       - name: Check out main
@@ -166,6 +168,7 @@ jobs:
     needs: verify
     permissions:
       contents: write
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -175,13 +178,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ needs.verify.outputs.head }}
-        run: >-
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main"
-          -f sha="$HEAD_SHA" -F force=false --jq .object.sha
+          NUMBER: ${{ needs.verify.outputs.number }}
+        run: |
+          set -euo pipefail
+          now="$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json state,baseRefName,headRefOid \
+            --jq '"\(.state) \(.baseRefName) \(.headRefOid)"')"
+          test "$now" = "OPEN main $HEAD_SHA" || {
+            echo "PR #$NUMBER changed during verification: $now" >&2; exit 1; }
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \
+            -f sha="$HEAD_SHA" -F force=false --jq .object.sha
 
+  # Say so on the PR whenever it will not land by itself: a failed test, no
+  # runner after the last retry, or a refusal or error in this workflow.
   explain:
-    needs: [verify, merge]
-    if: failure() && needs.verify.outputs.number != ''
+    needs: [retry, verify, merge]
+    if: >-
+      always() && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_branch == 'auto/homebrew-release-sync' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+      (github.event.workflow_run.conclusion != 'success' && needs.retry.result == 'skipped'))
     permissions:
       pull-requests: write
     runs-on: ubuntu-latest
@@ -190,7 +207,17 @@ jobs:
       - name: Say on the PR that it needs a look
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.verify.outputs.number }}
-        run: >-
-          gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body
-          "The installed test passed, but this was not merged automatically. The failed step says why: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
+            --json number,headRefOid,isCrossRepository \
+            --jq "map(select((.isCrossRepository | not) and .headRefOid == \"$HEAD_SHA\")) | .[0].number // empty")"
+          if [ -z "$number" ]; then
+            echo "The PR moved on or closed; nothing to say."
+            exit 0
+          fi
+          runs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs"
+          gh pr comment "$number" --repo "$GITHUB_REPOSITORY" --body \
+            "This will not merge by itself. The [installed test]($runs/$RUN_ID) ended as $CONCLUSION; the [merge run]($runs/$GITHUB_RUN_ID) shows any later refusal. Fix the cause, or rerun the installed test."
