@@ -1,0 +1,224 @@
+name: Merge a tested release PR
+
+# Lands the release PR that upstream's "Homebrew tap publish" opened, once the
+# installed package has passed acceptance. No person or reviewer is involved:
+# `verify` rebuilds the change with main's own renderer and requires the PR to
+# be identical, so nothing in it is a judgment call. Any other PR is left alone.
+# workflow_run and the dispatch guard both run main's copy of this file, and no
+# secret is used. A refusal fails this run and says why on the PR.
+on:
+  workflow_run:
+    workflows: ["Installed Homebrew Acceptance"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful acceptance run of the release PR
+        required: true
+
+permissions: {}
+
+env:
+  RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+  BRANCH: auto/homebrew-release-sync
+
+jobs:
+  # A run that never got a macOS runner ends as cancelled. Try again, but only
+  # for the PR's current commit: rerunning an older one would cancel the newer.
+  retry:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'cancelled' &&
+      github.event.workflow_run.run_attempt < 4 &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_branch == 'auto/homebrew-release-sync' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      actions: write
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rerun the cancelled acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          current="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
+            --json headRefOid,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not)) | .[0].headRefOid // empty')"
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "The PR moved on or closed; nothing to rerun."
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  verify:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_branch == 'auto/homebrew-release-sync' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      head: ${{ steps.pr.outputs.head }}
+      number: ${{ steps.pr.outputs.number }}
+    steps:
+      - name: Require passing checks on the release PR's current commit
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "run_id is malformed" >&2; exit 1; }
+          head="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq "select(
+            .path == \".github/workflows/native-acceptance.yml\" and
+            .event == \"pull_request\" and .conclusion == \"success\" and
+            .head_branch == \"$BRANCH\" and
+            .head_repository.full_name == \"$GITHUB_REPOSITORY\") | .head_sha")"
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "run $RUN_ID is not a passing acceptance of the release PR" >&2; exit 1; }
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base main --state open \
+            --json number,headRefOid,isCrossRepository \
+            --jq "map(select((.isCrossRepository | not) and .headRefOid == \"$head\")) | .[0].number // empty")"
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "no open release PR is at $head" >&2; exit 1; }
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          # Nothing wakes this workflow when the policy tests finish, so wait.
+          policy=""
+          for _ in $(seq 40); do
+            policy="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/provenance-tests.yml/runs?head_sha=$head&event=pull_request" \
+              --jq "[.workflow_runs[] | select(.head_branch == \"$BRANCH\" and
+                .head_repository.full_name == \"$GITHUB_REPOSITORY\")][0].conclusion // empty")"
+            [ -z "$policy" ] || break
+            sleep 15
+          done
+          test "$policy" = success || { echo "the policy tests have not passed on $head" >&2; exit 1; }
+
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: tap
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Read the proposed release as data
+        id: release
+        working-directory: tap
+        env:
+          HEAD_SHA: ${{ steps.pr.outputs.head }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$HEAD_SHA"
+          tag="$(git show "$HEAD_SHA:SOURCES.json" | jq -r .release)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release tag is malformed" >&2; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "floor_pr=$(jq -er '.release_floor_pr | numbers' SOURCES.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: cirwel/unitares
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          path: upstream
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify the signed archive and rebuild the change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.pr.outputs.head }}
+          TAG: ${{ steps.release.outputs.tag }}
+          FLOOR_PR: ${{ steps.release.outputs.floor_pr }}
+        run: |
+          set -euo pipefail
+          commit="$(git -C upstream rev-parse HEAD)"
+          # Through a file: grep -q would break the pipe on a match.
+          git -C upstream rev-list --first-parent refs/remotes/origin/master > "$RUNNER_TEMP/first-parent"
+          grep -qxF "$commit" "$RUNNER_TEMP/first-parent" || {
+            echo "$TAG is not on upstream master" >&2; exit 1; }
+          test "$(gh release view "$TAG" --repo cirwel/unitares --json isDraft,isPrerelease \
+            --jq '.isDraft or .isPrerelease')" = false || {
+            echo "$TAG is not a published stable release" >&2; exit 1; }
+          archive="$RUNNER_TEMP/unitares-${TAG#v}.tar.gz"
+          gh release download "$TAG" --repo cirwel/unitares \
+            --pattern "unitares-${TAG#v}.tar.gz" --output "$archive"
+          gh attestation verify "$archive" --repo cirwel/unitares \
+            --signer-workflow cirwel/unitares/.github/workflows/homebrew-release-sync.yml \
+            --source-ref "refs/tags/$TAG" --source-digest "$commit" \
+            --signer-digest "$commit" --deny-self-hosted-runners \
+            --format json > "$RUNNER_TEMP/source-verification.json"
+          jq -e 'type == "array" and length > 0' "$RUNNER_TEMP/source-verification.json" > /dev/null
+          floor_commit="$(gh pr view "$FLOOR_PR" --repo cirwel/unitares --json state,mergeCommit \
+            --jq 'select(.state == "MERGED") | .mergeCommit.oid')"
+          python3 tap/scripts/release_merge.py --head "$HEAD_SHA" --source-root upstream \
+            --archive-sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" \
+            --release-floor-commit "$floor_commit" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  merge:
+    needs: verify
+    permissions:
+      contents: write
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A plain fast-forward to the tested commit. GitHub refuses it if main
+      # moved, and marks the PR merged because main then contains its commit.
+      - name: Move main to the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.verify.outputs.head }}
+          NUMBER: ${{ needs.verify.outputs.number }}
+        run: |
+          set -euo pipefail
+          now="$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json state,baseRefName,headRefOid \
+            --jq '"\(.state) \(.baseRefName) \(.headRefOid)"')"
+          test "$now" = "OPEN main $HEAD_SHA" || {
+            echo "PR #$NUMBER changed during verification: $now" >&2; exit 1; }
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \
+            -f sha="$HEAD_SHA" -F force=false --jq .object.sha
+
+  # Say so on the PR whenever it will not land by itself: a failed test, no
+  # runner after the last retry, or a refusal or error in this workflow.
+  explain:
+    needs: [retry, verify, merge]
+    if: >-
+      always() && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_branch == 'auto/homebrew-release-sync' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+      (github.event.workflow_run.conclusion != 'success' && needs.retry.result == 'skipped'))
+    permissions:
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say on the PR that it needs a look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
+            --json number,headRefOid,isCrossRepository \
+            --jq "map(select((.isCrossRepository | not) and .headRefOid == \"$HEAD_SHA\")) | .[0].number // empty")"
+          if [ -z "$number" ]; then
+            echo "The PR moved on or closed; nothing to say."
+            exit 0
+          fi
+          runs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs"
+          gh pr comment "$number" --repo "$GITHUB_REPOSITORY" --body \
+            "This will not merge by itself. The [installed test]($runs/$RUN_ID) ended as $CONCLUSION; the [merge run]($runs/$GITHUB_RUN_ID) shows any later refusal. Fix the cause, or rerun the installed test."
