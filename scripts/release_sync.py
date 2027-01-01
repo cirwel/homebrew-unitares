@@ -169,6 +169,18 @@ def render(
         rendered,
         count=1,
     )
+    if version_tuple(version) >= (6, 0, 0):
+        # Retain the Apache AGE dependency: older databases need the extension
+        # for pg_dump until the operator explicitly drops it.
+        old_caveat = (
+            "      `brew pin unitares unitares-lease-plane apache-age unitares-pgvector`.\n"
+        )
+        new_caveat = (
+            "      `brew pin unitares unitares-lease-plane unitares-pgvector`.\n"
+            "      If pgvector is not installed, omit unitares-pgvector from that command.\n"
+            "      Apache AGE is retired as a backend but remains installed for legacy databases.\n"
+        )
+        rendered = rendered.replace(old_caveat, new_caveat)
     if "\n__END__\n" in rendered:
         rendered = rendered.split("\n__END__\n", 1)[0].rstrip() + "\n"
     if "patch :DATA" in rendered or "\n__END__\n" in rendered:

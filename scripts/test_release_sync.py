@@ -91,6 +91,74 @@ class ReleaseSyncTest(unittest.TestCase):
         self.assertIn('"package": "3.6.0"', sources)
         self.assertIn('"source": "1111111111111111111111111111111111111111"', sources)
 
+    def test_v6_rewrites_pin_caveat_without_dropping_apache_age(self) -> None:
+        formula = (
+            'class Unitares < Formula\n'
+            '  url "https://github.com/cirwel/unitares/releases/download/v5.2.0/unitares-5.2.0.tar.gz"\n'
+            f'  sha256 "{"0" * 64}"\n'
+            '  license "Apache-2.0"\n\n'
+            '  depends_on "cirwel/unitares/apache-age"\n'
+            '  def caveats\n'
+            '    <<~EOS\n'
+            '      NATIVE PREVIEW: keep the managed set pinned with\n'
+            '      `brew pin unitares unitares-lease-plane apache-age unitares-pgvector`.\n'
+            '    EOS\n'
+            '  end\n'
+            'end\n'
+        )
+        args = list(self.args)
+        args[2] = "6.0.0"
+        args[3] = "v6.0.0"
+        args[5] = (
+            "https://github.com/cirwel/unitares/releases/download/"
+            "v6.0.0/unitares-6.0.0.tar.gz"
+        )
+        rendered, _, _ = release_sync.render(
+            formula, self.lease_formula, self.manifest, *args
+        )
+        self.assertIn('depends_on "cirwel/unitares/apache-age"', rendered)
+        self.assertIn(
+            "`brew pin unitares unitares-lease-plane unitares-pgvector`.",
+            rendered,
+        )
+        self.assertNotIn(
+            "`brew pin unitares unitares-lease-plane apache-age unitares-pgvector`.",
+            rendered,
+        )
+        self.assertIn(
+            "Apache AGE is retired as a backend but remains installed for legacy databases.",
+            rendered,
+        )
+
+    def test_pre_v6_keeps_apache_age_pin_caveat(self) -> None:
+        formula = (
+            'class Unitares < Formula\n'
+            '  url "https://github.com/cirwel/unitares/releases/download/v5.1.1/unitares-5.1.1.tar.gz"\n'
+            f'  sha256 "{"0" * 64}"\n'
+            '  license "Apache-2.0"\n\n'
+            '  depends_on "cirwel/unitares/apache-age"\n'
+            '  def caveats\n'
+            '    <<~EOS\n'
+            '      `brew pin unitares unitares-lease-plane apache-age unitares-pgvector`.\n'
+            '    EOS\n'
+            '  end\n'
+            'end\n'
+        )
+        args = list(self.args)
+        args[2] = "5.2.0"
+        args[3] = "v5.2.0"
+        args[5] = (
+            "https://github.com/cirwel/unitares/releases/download/"
+            "v5.2.0/unitares-5.2.0.tar.gz"
+        )
+        rendered, _, _ = release_sync.render(
+            formula, self.lease_formula, self.manifest, *args
+        )
+        self.assertIn(
+            "`brew pin unitares unitares-lease-plane apache-age unitares-pgvector`.",
+            rendered,
+        )
+
     def test_version_advance_removes_old_bottle_block(self) -> None:
         formula = (
             'class Unitares < Formula\n'

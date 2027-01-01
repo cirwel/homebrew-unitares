@@ -111,7 +111,7 @@ cp "$brew_prefix/var/unitares/native-update.json" "$evidence/update/journal.json
 cp "$brew_prefix/var/unitares/native-update-homebrew.log" \
     "$evidence/update/native-update-homebrew.log"
 
-"$python" - "$evidence/update" <<'PY'
+"$python" - "$evidence/update" "$app" <<'PY'
 import json
 import os
 from pathlib import Path
@@ -131,7 +131,18 @@ formulae = json.loads((evidence / "formulae.json").read_text())["formulae"]
 by_name = {item["name"]: item for item in formulae}
 expected = {"unitares", "unitares-lease-plane", "apache-age", "unitares-pgvector"}
 assert set(by_name) == expected, by_name
-assert all(by_name[name]["pinned"] for name in expected), by_name
+# From 6.0.0, Apache AGE is retired by the updater but remains a Homebrew
+# dependency so legacy databases can still be backed up.
+updater = (Path(sys.argv[2]) / "scripts/install/homebrew_update.py").read_text()
+age_retired = "RETIRED_FORMULAE = (" in updater and '"apache-age"' in updater.split(
+    "RETIRED_FORMULAE = (", 1
+)[1].split(")", 1)[0]
+for name in expected:
+    item = by_name[name]
+    if age_retired and name == "apache-age":
+        assert item.get("installed") and item.get("linked_keg"), item
+    else:
+        assert item["pinned"], item
 server = by_name["unitares"]
 expected_revision = os.environ["HOMEBREW_UNITARES_EXPECTED_SERVER_REVISION"]
 assert server["linked_keg"].endswith(f"_{expected_revision}"), server

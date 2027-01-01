@@ -48,7 +48,7 @@ PY
 
 assert_recovery_state() {
     expected=$1
-    "$python" - "$brew_prefix" "$expected" <<'PY'
+    "$python" - "$brew_prefix" "$expected" "$app" <<'PY'
 import json
 from pathlib import Path
 import subprocess
@@ -70,7 +70,20 @@ formulae = json.loads(
         text=True,
     )
 )["formulae"]
-assert all(item["pinned"] for item in formulae), formulae
+# From 6.0.0, Apache AGE is retired by the updater but remains a Homebrew
+# dependency so legacy databases can still be backed up.
+assert {item["name"] for item in formulae} == {
+    "unitares", "unitares-lease-plane", "apache-age", "unitares-pgvector"
+}, formulae
+updater = (Path(sys.argv[3]) / "scripts/install/homebrew_update.py").read_text()
+age_retired = "RETIRED_FORMULAE = (" in updater and '"apache-age"' in updater.split(
+    "RETIRED_FORMULAE = (", 1
+)[1].split(")", 1)[0]
+for item in formulae:
+    if age_retired and item["name"] == "apache-age":
+        assert item.get("installed") and item.get("linked_keg"), item
+    else:
+        assert item["pinned"], item
 writers = json.loads(
     subprocess.check_output(
         ["brew", "services", "info", "unitares", "unitares-lease-plane", "--json"],
