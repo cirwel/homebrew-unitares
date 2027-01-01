@@ -24,6 +24,13 @@ brew install cirwel/unitares/unitares
 brew pin unitares unitares-lease-plane apache-age unitares-pgvector
 ```
 
+Starting with UNITARES 6.0.0, `unitares update` manages pins only for
+`unitares`, `unitares-lease-plane`, and `unitares-pgvector` when installed.
+Apache AGE remains installed as a dependency. If your database still has the
+`age` extension, keep `apache-age` installed until you have verified migration
+089 and a backup and explicitly dropped that extension; otherwise `pg_dump`
+backups can fail.
+
 The current preview package tracks the upstream release recorded in
 [SOURCES.json](SOURCES.json). The manifest records the exact source commit and
 installed-file hashes, while both release-coupled formulae pin the same
@@ -161,7 +168,10 @@ Python environment, since upgrades replace it.
 
 ## Upgrades and recovery
 
-Keep all four managed packages pinned between explicit UNITARES updates. A
+Keep the managed UNITARES packages pinned between explicit updates. Through
+5.2.0 that set includes `apache-age`. Starting with 6.0.0, `unitares update`
+pins `unitares`, `unitares-lease-plane`, and `unitares-pgvector` when
+installed, and leaves `apache-age` installed as a dependency. A
 bare `brew upgrade` is not a database upgrade procedure. Check the locally
 cached plan without changing the host, or perform the coordinated update:
 
